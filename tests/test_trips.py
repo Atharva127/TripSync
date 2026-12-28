@@ -90,7 +90,7 @@ def test_stale_version_is_refused(world):
     world.as_owner.patch(world.url, json={"version": 1, "name": "First"})
     response = world.as_owner.patch(world.url, json={"version": 1, "name": "Second"})
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "VERSION_CONFLICT"
+    assert response.json()["error"]["code"] == "VERSION_CONFLICT"
     assert world.as_owner.get(world.url).json()["name"] == "First"
 
 
@@ -119,7 +119,7 @@ def test_member_with_expenses_cannot_be_removed(db, world, involvement):
     make_split(db, make_expense(db, world.trip, payer), world.member)
     response = world.as_owner.delete(f"{world.url}/members/{world.member.id}")
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "MEMBER_HAS_EXPENSES"
+    assert response.json()["error"]["code"] == "MEMBER_HAS_EXPENSES"
 
 
 def test_removed_member_loses_access(world):

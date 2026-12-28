@@ -1,3 +1,6 @@
+import io
+import json
+import logging
 import os
 
 # Set before importing the app, so tests can never touch the development database
@@ -6,18 +9,21 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "postgresql+psycopg2://tripsync:tripsync@127.0.0.1:5434/tripsync_test",
 )
 os.environ["JWT_SECRET"] = "test-only-secret-that-is-long-enough"
+os.environ["APP_URL"] = "https://tripsync.test"
+os.environ["EMAIL_BACKEND"] = "console"
 
-from collections.abc import Iterator  # noqa: E402
+from collections.abc import Callable, Iterator  # noqa: E402
 
 import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from sqlalchemy import Connection  # noqa: E402
+from sqlalchemy import Connection, text  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.api.deps import get_db  # noqa: E402
-from app.database import engine  # noqa: E402
+from app.core.logging import JsonFormatter  # noqa: E402
+from app.database import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from tests.factories import TripWorld, make_world  # noqa: E402
 
@@ -68,3 +74,26 @@ def client(connection: Connection) -> Iterator[TestClient]:
 @pytest.fixture
 def world(db: Session, client: TestClient) -> TripWorld:
     return make_world(db)
+
+
+@pytest.fixture
+def live(migrated):
+    """Like world, but committed, so that separate connections can all see it."""
+    assert not app.dependency_overrides
+    with SessionLocal(expire_on_commit=False) as db:
+        world = make_world(db)
+        db.commit()
+    yield world
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE users, trips CASCADE"))
+
+
+@pytest.fixture
+def logs() -> Iterator[Callable[[], list[dict]]]:
+    """Returns a function that gives every log line so far, parsed."""
+    stream = io.StringIO()
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(JsonFormatter())
+    logging.getLogger().addHandler(handler)
+    yield lambda: [json.loads(line) for line in stream.getvalue().splitlines()]
+    logging.getLogger().removeHandler(handler)

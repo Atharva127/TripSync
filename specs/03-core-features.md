@@ -35,7 +35,7 @@ Lists take `limit` (default 20, max 100) and `offset`.
 
 ## Conflicts
 
-Every 409 has `detail.code`, `detail.message` and `detail.details`.
+Every 409 has a `code`, a `message` and `details`.
 
 | Code | When |
 |---|---|

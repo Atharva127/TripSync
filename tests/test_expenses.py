@@ -82,7 +82,7 @@ def test_non_member_in_a_split_saves_nothing(db, world, url, body):
     splits = [{"user_id": str(world.owner.id)}, {"user_id": str(world.outsider.id)}]
     response = world.as_member.post(url, json=body(splits=splits))
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "NOT_A_MEMBER"
+    assert response.json()["error"]["code"] == "NOT_A_MEMBER"
     for model in (Expense, ExpenseSplit):
         assert db.scalar(select(func.count()).select_from(model)) == 0
 

@@ -1,14 +1,23 @@
-"""Insert rows directly, for tests that need data without going through the API."""
+"""Helpers: rows inserted without going through the API, and signed-in clients."""
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
 from fastapi.testclient import TestClient
+from httpx import Response
 from sqlalchemy.orm import Session
 
 from app.core.security import create_token
 from app.main import app
-from app.models import Activity, Expense, ExpenseSplit, Trip, TripMember, User
+from app.models import (
+    Activity,
+    Expense,
+    ExpenseSplit,
+    Invitation,
+    Trip,
+    TripMember,
+    User,
+)
 
 
 def add(db: Session, row):
@@ -76,6 +85,19 @@ def make_split(db: Session, expense: Expense, user: User, cents: int = 10000):
     )
 
 
+def make_invitation(db: Session, trip: Trip, inviter: User) -> Invitation:
+    return add(
+        db,
+        Invitation(
+            trip_id=trip.id,
+            email="invited@example.com",
+            token_hash="not a real hash",
+            invited_by=inviter.id,
+            expires_at=datetime(2100, 1, 1, tzinfo=UTC),
+        ),
+    )
+
+
 def client_for(user: User) -> TestClient:
     token = create_token(user.id, "access")
     return TestClient(app, headers={"Authorization": f"Bearer {token}"})
@@ -106,3 +128,10 @@ def make_world(db: Session) -> TripWorld:
     trip = make_trip(db, owner)
     add(db, TripMember(trip_id=trip.id, user_id=member.id, role="member"))
     return TripWorld(trip, *people, *(client_for(person) for person in people))
+
+
+def error_of(response: Response) -> dict:
+    """The error body without request_id, which is different every time."""
+    error = response.json()["error"]
+    assert error.pop("request_id") == response.headers["x-request-id"]
+    return error

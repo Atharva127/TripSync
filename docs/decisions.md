@@ -58,3 +58,23 @@ another table, so SQLAlchemy would not notice, and two people could overwrite ea
 
 **Days are worked out in Python, not SQL.** PostgreSQL's Docker image does not know older
 timezone names such as `Asia/Calcutta`, which some browsers still report.
+
+**Invite emails are sent by a background task in the web process.** The owner does not
+wait for the mail server. The cost: if the process stops first, the email is lost.
+`sent_at` then stays empty and the owner can resend. A queue would survive a crash and
+could retry, but needs another service to run. It becomes worth it when losing an email
+matters more, or when many are sent.
+
+**The request commits last, before the email is sent.** FastAPI keeps the request's
+session open until background tasks finish. Any query after the commit would hold a
+database connection while waiting for the mail server.
+
+**The invite token is after `#` in the link.** Browsers do not send that part, so the
+token stays out of server logs. Accepting is a POST, for the same reason.
+
+**All invitation changes lock the trip,** like activity changes. One lock for everything
+means two requests cannot lock the same things in opposite order and deadlock.
+
+**Secrets are kept out of logs in five places:** request logs hold no bodies or headers,
+slow queries are logged without values, database errors hide their parameters, settings
+errors hide their input, and validation errors do not repeat what was sent.

@@ -13,6 +13,7 @@ from app.api.deps import (
     DbSession,
     Limit,
     Offset,
+    lock_trip,
     require_member,
 )
 from app.core.errors import api_error, version_conflict
@@ -27,19 +28,6 @@ router = APIRouter(
 )
 
 EXCLUSION_VIOLATION = "23P01"  # PostgreSQL error code
-
-
-def lock_trip(db: Session, trip_id: UUID) -> None:
-    """Make activity changes in one trip take turns, until this one commits.
-
-    Without this, overlapping inserts at the same instant wait for each other, and
-    PostgreSQL has to break the deadlock by cancelling them one per second.
-    key_share=True still lets others add expenses or members meanwhile.
-    """
-    query = select(Trip.id).where(Trip.id == trip_id).with_for_update(key_share=True)
-    if db.scalar(query) is None:
-        # Deleted after require_member checked it
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Trip not found")
 
 
 def find_overlaps(
@@ -138,6 +126,8 @@ def list_activities(
 def create_activity(
     trip_id: UUID, data: ActivityCreate, user: CurrentUser, db: DbSession
 ) -> ActivityOut:
+    # Overlapping inserts at the same instant would otherwise wait for each other,
+    # and PostgreSQL has to break that deadlock by cancelling them one per second
     lock_trip(db, trip_id)
     activity = Activity(trip_id=trip_id, created_by=user.id, **data.model_dump())
     db.add(activity)

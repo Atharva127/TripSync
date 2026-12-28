@@ -4,7 +4,12 @@ from uuid import uuid4
 
 import pytest
 
-from tests.factories import make_activity, make_expense
+from tests.factories import (
+    error_of,
+    make_activity,
+    make_expense,
+    make_invitation,
+)
 
 ACTIVITY = {
     "title": "Walk",
@@ -33,6 +38,8 @@ CASES = [
     ("GET", "/members", None, 200, 200, 404),
     ("DELETE", "/members/{member}", None, 204, 204, 404),
     ("DELETE", "/members/{owner}", None, 409, 403, 404),
+    ("POST", "/invitations", {"email": "new@example.com"}, 201, 403, 404),
+    ("POST", "/invitations/{invite}/resend", None, 200, 403, 404),
     ("GET", "/activities", None, 200, 200, 404),
     ("POST", "/activities", ACTIVITY, 201, 201, 404),
     ("PATCH", "/activities/{activity}", {"version": 1, "title": "A"}, 200, 200, 404),
@@ -64,6 +71,7 @@ def test_access(db, client, world, person, method, path, body, owner, member, ou
         member=world.member.id,
         activity=make_activity(db, world.trip, world.owner, 10, 12).id,
         expense=make_expense(db, world.trip, world.owner).id,
+        invite=make_invitation(db, world.trip, world.owner).id,
     )
     if callable(body):
         body = body(world)
@@ -83,7 +91,7 @@ def test_outsider_cannot_tell_real_trips_from_missing_ones(world):
     real = world.as_outsider.get(world.url)
     missing = world.as_outsider.get(f"/api/v1/trips/{uuid4()}")
     assert real.status_code == missing.status_code == 404
-    assert real.json() == missing.json()
+    assert error_of(real) == error_of(missing)
 
 
 @pytest.mark.parametrize("kind", ["activities", "expenses"])

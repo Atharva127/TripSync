@@ -3,9 +3,8 @@
 A collaborative trip planning API: create a trip, invite people, plan activities
 day by day, and split shared expenses.
 
-**Status: in progress.** Working: accounts, trips, activities with overlap detection,
-expense splitting and balances. Not yet: invitations, so a trip has only its owner for
-now; Redis; deployment; the frontend.
+**Status: in progress.** Working: accounts, trips, invitations, activities with overlap
+detection, expense splitting and balances. Not yet: Redis, deployment, the frontend.
 
 ## Stack
 
@@ -31,6 +30,9 @@ On macOS or Linux, use `python3.13 -m venv venv`, `source venv/bin/activate` and
 
 Then open http://127.0.0.1:8000/docs. Register, log in, and paste the `access_token` into
 **Authorize** to call the endpoints that need you to be signed in.
+
+Invitation emails are printed in the server's terminal. Copy the part of the link after
+`#token=` into `POST /invitations/accept`. The page the link opens comes with the frontend.
 
 ## Test and lint
 

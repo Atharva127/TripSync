@@ -12,29 +12,17 @@ from threading import Barrier
 import pytest
 from sqlalchemy import delete, text, update
 
-from app.api.v1.activities import lock_trip
+from app.api.deps import lock_trip
 from app.database import SessionLocal, engine
-from app.main import app
 from app.models import Trip
+from app.services.invites import hash_token
 from tests.factories import (
     client_for,
     make_activity,
     make_expense,
+    make_invitation,
     make_split,
-    make_world,
 )
-
-
-@pytest.fixture
-def live(migrated):
-    """Like world, but committed, so that separate connections can all see it."""
-    assert not app.dependency_overrides
-    with SessionLocal(expire_on_commit=False) as db:
-        world = make_world(db)
-        db.commit()
-    yield world
-    with engine.begin() as connection:
-        connection.execute(text("TRUNCATE users, trips CASCADE"))
 
 
 @pytest.fixture
@@ -79,7 +67,7 @@ def test_overlap_that_passes_the_first_check(live, background):
 
     response = request.result()
     assert response.status_code == 409
-    assert response.json()["detail"]["details"] == {"conflicts": [first_id]}
+    assert response.json()["error"]["details"] == {"conflicts": [first_id]}
 
 
 def test_activity_changes_in_one_trip_take_turns(live, background):
@@ -112,7 +100,7 @@ def test_edit_that_passes_the_version_check(live, background):
 
     response = request.result()
     assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "VERSION_CONFLICT"
+    assert response.json()["error"]["code"] == "VERSION_CONFLICT"
     assert live.as_owner.get(live.url).json()["name"] == "First"
 
 
@@ -166,3 +154,48 @@ def test_two_updates_leave_one_winner(live):
         )
     ] * 2
     assert at_the_same_moment(calls) == [200, 409]
+
+
+@pytest.mark.parametrize("action", ["create", "resend", "accept"])
+def test_invitation_changes_wait_for_a_trip_being_deleted(live, background, action):
+    with SessionLocal() as db:
+        invitation = make_invitation(db, live.trip, live.owner)
+        invitation.token_hash = hash_token("known")
+        db.commit()
+        invites = f"{live.url}/invitations"
+        path, body = {
+            "create": (invites, {"email": "new@example.com"}),
+            "resend": (f"{invites}/{invitation.id}/resend", None),
+            "accept": ("/api/v1/invitations/accept", {"token": "known"}),
+        }[action]
+        db.commit()
+
+        db.execute(delete(Trip).where(Trip.id == live.trip.id))
+        request = background(live.as_owner.post, path, json=body)
+        wait_until_a_request_is_blocked()
+        db.commit()
+
+    assert request.result().status_code == 404
+
+
+def test_inviting_the_same_person_twice_at_once(live):
+    calls = [
+        lambda: client_for(live.owner).post(
+            f"{live.url}/invitations", json={"email": "new@example.com"}
+        )
+    ] * 5
+    assert at_the_same_moment(calls) == [201] + [409] * 4
+
+
+def test_accepting_twice_at_once(live):
+    with SessionLocal() as db:
+        invitation = make_invitation(db, live.trip, live.owner)
+        invitation.token_hash = hash_token("known")
+        invitation.email = live.outsider.email
+        db.commit()
+    calls = [
+        lambda: client_for(live.outsider).post(
+            "/api/v1/invitations/accept", json={"token": "known"}
+        )
+    ] * 5
+    assert at_the_same_moment(calls) == [200] + [409] * 4

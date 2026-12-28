@@ -30,9 +30,9 @@ def existing(db, world) -> str:
 def test_overlap_lists_the_conflicts(world, url, existing, start, end):
     response = world.as_member.post(url, json=body(start, end))
     assert response.status_code == 409
-    detail = response.json()["detail"]
-    assert detail["code"] == "ACTIVITY_OVERLAP"
-    assert detail["details"] == {"conflicts": [existing]}
+    error = response.json()["error"]
+    assert error["code"] == "ACTIVITY_OVERLAP"
+    assert error["details"] == {"conflicts": [existing]}
 
 
 @pytest.mark.parametrize(
@@ -83,7 +83,7 @@ def test_edit_into_an_overlap(db, world, url, existing, start, allow_overlap, ch
     )
     response = world.as_member.patch(f"{url}/{other.id}", json={"version": 1} | change)
     assert response.status_code == 409
-    assert response.json()["detail"]["details"] == {"conflicts": [existing]}
+    assert response.json()["error"]["details"] == {"conflicts": [existing]}
 
 
 def test_stale_version_is_refused(world, url, existing):
@@ -94,7 +94,7 @@ def test_stale_version_is_refused(world, url, existing):
         f"{url}/{existing}", json={"version": 1, "title": "B"}
     )
     assert (first.status_code, second.status_code) == (200, 409)
-    assert second.json()["detail"]["code"] == "VERSION_CONFLICT"
+    assert second.json()["error"]["code"] == "VERSION_CONFLICT"
 
 
 def test_day_filter_uses_the_trip_timezone(world, url):

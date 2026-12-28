@@ -7,6 +7,7 @@ from sqlalchemy import delete, select
 
 from app.core.config import settings
 from app.models import User
+from tests.factories import error_of
 
 ACCOUNT = {"email": "asha@example.com", "name": "Asha", "password": "correct horse"}
 LOGIN = {"email": ACCOUNT["email"], "password": ACCOUNT["password"]}
@@ -82,7 +83,7 @@ def test_failed_logins_look_the_same(client, user_id):
         "/api/v1/auth/login", json=LOGIN | {"email": "nobody@example.com"}
     )
     assert wrong_password.status_code == unknown_email.status_code == 401
-    assert wrong_password.json() == unknown_email.json()
+    assert error_of(wrong_password) == error_of(unknown_email)
     assert "set-cookie" not in wrong_password.headers
 
 
