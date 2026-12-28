@@ -118,3 +118,17 @@ exact and needs more memory and code.
 **The issue time of a token is not checked.** Clocks get corrected by up to a second,
 also in Docker, and the JWT library refuses tokens "from the future". That gave new,
 valid tokens a 401 now and then. The expiry time is what matters for security.
+
+**The first frontend has no framework.** It is small enough for plain HTML, CSS and
+JavaScript, and it needs no build step. The app serves it, so pages and API share one
+address, as the `SameSite=Strict` sign-in cookie needs. A React version can replace
+`frontend/` without changing the API.
+
+**Refreshing in the browser needs three safeguards,** because each refresh token works
+once. Requests in one tab share a single refresh. Tabs take turns through a browser lock,
+so each sends the newest cookie. A refresh is allowed to finish when the page is reloaded,
+and the new page tries a second time if it was too early. Testing with a slow server and
+without that last safeguard signed the user out.
+
+**The browser keeps the user's ID in its storage, never a token.** It says whether trying to
+refresh makes sense, and changing it tells other tabs that someone signed in or out.

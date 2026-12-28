@@ -15,6 +15,7 @@ COPY --from=build /venv /venv
 COPY alembic.ini .
 COPY alembic alembic
 COPY app app
+COPY frontend frontend
 # The files above belong to root, so the app cannot change its own code
 USER tripsync
 EXPOSE 8000

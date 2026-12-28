@@ -3,7 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException
 
-from app.api import health
+from app.api import health, pages
 from app.api.v1 import activities, auth, expenses, invitations, members, trips
 from app.core.errors import (
     ErrorResponse,
@@ -29,3 +29,4 @@ for module in (auth, trips, members, invitations, activities, expenses):
     app.include_router(module.router, prefix="/api/v1")
 # Not under /api/v1: see docs/decisions.md
 app.include_router(health.router)
+app.include_router(pages.router)
