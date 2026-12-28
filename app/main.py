@@ -8,11 +8,13 @@ from app.api.v1 import activities, auth, expenses, invitations, members, trips
 from app.core.errors import (
     ErrorResponse,
     handle_http_error,
+    handle_redis_unavailable,
     handle_stale_data,
     handle_validation_error,
 )
 from app.core.logging import configure_logging
 from app.core.middleware import RequestLogMiddleware
+from app.core.redis import RedisUnavailable
 
 configure_logging()
 
@@ -22,6 +24,7 @@ app.add_middleware(RequestLogMiddleware)
 app.add_exception_handler(HTTPException, handle_http_error)
 app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_exception_handler(StaleDataError, handle_stale_data)
+app.add_exception_handler(RedisUnavailable, handle_redis_unavailable)
 for module in (auth, trips, members, invitations, activities, expenses):
     app.include_router(module.router, prefix="/api/v1")
 # Not under /api/v1: see docs/decisions.md

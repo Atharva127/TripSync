@@ -20,14 +20,29 @@ import pytest  # noqa: E402
 from alembic import command  # noqa: E402
 from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
+from redis import Redis  # noqa: E402
 from sqlalchemy import Connection, text  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.api.deps import get_db  # noqa: E402
+from app.core import redis  # noqa: E402
 from app.core.logging import JsonFormatter  # noqa: E402
+from app.core.redis import redis_client  # noqa: E402
 from app.database import SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from tests.factories import TripWorld, make_world  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def clean_redis() -> None:
+    """Forget earlier tests: their rate limits, revoked tokens, and any outage."""
+    redis_client.flushdb()
+    redis._retry_at = None
+
+
+def delete_everything() -> None:
+    with engine.begin() as connection:
+        connection.execute(text("TRUNCATE users, trips CASCADE"))
 
 
 @pytest.fixture(scope="session")
@@ -38,6 +53,8 @@ def alembic_config() -> Config:
 @pytest.fixture(scope="session")
 def migrated(alembic_config: Config) -> None:
     command.upgrade(alembic_config, "head")
+    # A run that was killed can leave rows behind, which would confuse this one
+    delete_everything()
 
 
 @pytest.fixture
@@ -86,8 +103,7 @@ def live(migrated):
         world = make_world(db)
         db.commit()
     yield world
-    with engine.begin() as connection:
-        connection.execute(text("TRUNCATE users, trips CASCADE"))
+    delete_everything()
 
 
 @pytest.fixture
@@ -99,3 +115,9 @@ def logs() -> Iterator[Callable[[], list[dict]]]:
     logging.getLogger().addHandler(handler)
     yield lambda: [json.loads(line) for line in stream.getvalue().splitlines()]
     logging.getLogger().removeHandler(handler)
+
+
+@pytest.fixture
+def redis_down(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Nothing listens on this port
+    monkeypatch.setattr(redis, "redis_client", Redis.from_url("redis://127.0.0.1:1"))

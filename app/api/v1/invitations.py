@@ -11,6 +11,7 @@ from app.models import Invitation, Trip, TripMember, User
 from app.schemas.invitation import InvitationAccept, InvitationCreate, InvitationOut
 from app.schemas.trip import TripOut
 from app.services.invites import hash_token, renew, send_invite
+from app.services.summary import clear_summary
 
 router = APIRouter(tags=["invitations"])
 
@@ -135,6 +136,7 @@ def accept_invitation(
     invitation.accepted_at = datetime.now(UTC)
     db.add(TripMember(trip_id=trip_id, user_id=user.id, role="member"))
     db.commit()
+    clear_summary(trip_id)  # the balances list every member
     return TripOut.model_validate(db.get_one(Trip, trip_id))
 
 

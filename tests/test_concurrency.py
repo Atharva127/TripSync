@@ -8,12 +8,16 @@ only then let go.
 import time
 from concurrent.futures import ThreadPoolExecutor
 from threading import Barrier
+from types import SimpleNamespace
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import delete, text, update
 
 from app.api.deps import lock_trip
+from app.core.security import create_token
 from app.database import SessionLocal, engine
+from app.main import app
 from app.models import Trip
 from app.services.invites import hash_token
 from tests.factories import (
@@ -199,3 +203,16 @@ def test_accepting_twice_at_once(live):
         )
     ] * 5
     assert at_the_same_moment(calls) == [200] + [409] * 4
+
+
+def test_refresh_token_used_twice_at_once(live):
+    cookie = {"Cookie": f"refresh_token={create_token(live.owner.id, 'refresh')}"}
+    calls = [lambda: TestClient(app).post("/api/v1/auth/refresh", headers=cookie)] * 10
+    assert at_the_same_moment(calls) == [200] + [401] * 9
+
+
+def test_rate_limit_counts_simultaneous_requests(live, monkeypatch):
+    monkeypatch.setattr("app.core.rate_limit.time", SimpleNamespace(time=lambda: 0))
+    monkeypatch.setattr("app.api.deps.REQUESTS_PER_WINDOW", 4)
+    calls = [lambda: client_for(live.owner).get(live.url)] * 10
+    assert at_the_same_moment(calls) == [200] * 4 + [429] * 6

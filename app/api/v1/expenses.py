@@ -19,6 +19,7 @@ from app.schemas.expense import (
 )
 from app.services.balances import trip_balances
 from app.services.splits import calculate_shares
+from app.services.summary import clear_summary
 
 router = APIRouter(prefix="/trips/{trip_id}", tags=["expenses"])
 
@@ -56,6 +57,7 @@ def save(db: Session, expense: Expense) -> ExpenseOut:
             "NOT_A_MEMBER",
             "The payer and everyone in the split must be members of this trip.",
         ) from None
+    clear_summary(expense.trip_id)
     return ExpenseOut.model_validate(expense)
 
 
@@ -145,6 +147,7 @@ def delete_expense(
     # The splits go with it, through ON DELETE CASCADE
     db.execute(delete(Expense).where(Expense.id == expense.id))
     db.commit()
+    clear_summary(trip_id)
 
 
 @router.get("/balances", dependencies=[Depends(require_member)])

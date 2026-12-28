@@ -12,6 +12,7 @@ from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.logging import request_id_var
+from app.core.redis import RedisUnavailable
 
 
 class ErrorBody(BaseModel):
@@ -66,7 +67,7 @@ def error_response(
 
 async def handle_http_error(request: Request, error: StarletteHTTPException):
     if isinstance(error.detail, dict):  # from api_error()
-        return error_response(error.status_code, **error.detail)
+        return error_response(error.status_code, **error.detail, headers=error.headers)
     code = HTTPStatus(error.status_code).name
     return error_response(error.status_code, code, error.detail, headers=error.headers)
 
@@ -88,3 +89,12 @@ async def handle_validation_error(request: Request, error: RequestValidationErro
 async def handle_stale_data(request: Request, error: StaleDataError):
     """Someone else saved the same record between our load and our commit."""
     return await handle_http_error(request, version_conflict())
+
+
+async def handle_redis_unavailable(request: Request, error: RedisUnavailable):
+    """For the few things that cannot be done without Redis. The rest catch it."""
+    return error_response(
+        status.HTTP_503_SERVICE_UNAVAILABLE,
+        "TEMPORARILY_UNAVAILABLE",
+        "This is not possible right now. Try again in a few seconds.",
+    )

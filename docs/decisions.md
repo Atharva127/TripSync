@@ -31,9 +31,9 @@ they are, but then a deleted account would keep working for up to 30 minutes.
 **Roles are not stored in the token.** They differ per trip and can change, so they are
 read from `trip_members` each time.
 
-**No refresh rotation until Phase 6.** Issuing a new refresh token is only useful if the
-old one stops working, and that needs the Redis blacklist. Until then the original
-expires after 7 days and logout only clears the cookie.
+**A refresh token works once.** Refreshing revokes the old one and gives a new one. If a
+stolen token is used, the real user's next refresh fails and they have to sign in again.
+Revoking with `SET NX` is also the check, so two simultaneous requests cannot both pass.
 
 **Registration reveals whether an email has an account** (409). Login does not say which
 part was wrong, but hiding accounts completely would need email verification.
@@ -92,3 +92,29 @@ then left out of the image without anyone having to remember it.
 
 **Test tools are in `requirements-dev.txt`,** so the production image has less to
 download, and less that could have a security hole.
+
+**What happens without Redis depends on what is at stake.** The summary, rate limits and
+the check for revoked access tokens carry on without it, because an outage of a helper
+should not stop the app. Refresh and logout answer 503, because going on would accept
+used tokens or claim a sign-out that did not happen.
+
+**After a Redis failure, the app leaves it alone for 10 seconds.** Then one request tries
+again. Measured with Redis stopped: that request took 7 seconds, because Docker Desktop
+is slow to look up a stopped container. The others took about 15 ms. Without the pause,
+every request would wait. This pattern is called a circuit breaker.
+
+**Redis saves every change to disk.** Its data is mostly temporary, but forgetting the
+revoked tokens would bring them back to life.
+
+**The cached summary can be up to 60 seconds old.** Every change deletes it, but a slow
+reader can put an older version back just after that, and nothing is deleted while Redis
+is unreachable. The expiry limits both. That is fine for a summary. The balances
+endpoint always reads the database.
+
+**Rate limits count per fixed minute.** That is one counter per user, but allows up to
+twice the limit across the boundary between two minutes. A sliding window would be
+exact and needs more memory and code.
+
+**The issue time of a token is not checked.** Clocks get corrected by up to a second,
+also in Docker, and the JWT library refuses tokens "from the future". That gave new,
+valid tokens a 401 now and then. The expiry time is what matters for security.

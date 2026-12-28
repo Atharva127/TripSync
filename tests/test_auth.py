@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import delete, select
 
 from app.core.config import settings
+from app.core.redis import redis_client
 from app.models import User
 from tests.factories import error_of
 
@@ -124,6 +125,11 @@ def test_handmade_token_works_when_nothing_is_wrong(client, user_id):
     assert get_me(client, make_token(user_id)).status_code == 200
 
 
+def test_token_works_when_the_clock_moves_back_a_little(client, user_id):
+    token = make_token(user_id, iat=datetime.now(UTC) + timedelta(seconds=2))
+    assert get_me(client, token).status_code == 200
+
+
 def test_expired_token_is_rejected(client, user_id):
     token = make_token(user_id, exp=datetime.now(UTC) - timedelta(seconds=1))
     assert get_me(client, token).status_code == 401
@@ -177,3 +183,62 @@ def test_logout_clears_the_refresh_cookie(client, access_token):
 
 def test_logout_requires_sign_in(client):
     assert client.post("/api/v1/auth/logout").status_code == 401
+
+
+REFRESH = "/api/v1/auth/refresh"
+LOGOUT = "/api/v1/auth/logout"
+
+
+def refresh_with(client, refresh_token: str):
+    """Refresh with a chosen token instead of the one in the client's cookies."""
+    client.cookies.clear()
+    return client.post(REFRESH, headers={"Cookie": f"refresh_token={refresh_token}"})
+
+
+def test_refresh_replaces_the_refresh_token(client, access_token):
+    old = client.cookies["refresh_token"]
+    assert client.post(REFRESH).status_code == 200
+    new = client.cookies["refresh_token"]
+    assert new != old
+
+    assert refresh_with(client, old).status_code == 401
+    assert refresh_with(client, new).status_code == 200
+
+
+def test_logout_revokes_both_tokens(client, access_token):
+    refresh_token = client.cookies["refresh_token"]
+    assert client.post(LOGOUT, headers=bearer(access_token)).status_code == 204
+    assert get_me(client, access_token).status_code == 401
+    assert refresh_with(client, refresh_token).status_code == 401
+
+
+def test_logout_only_affects_that_sign_in(client, access_token):
+    other_device = client.post("/api/v1/auth/login", json=LOGIN).json()["access_token"]
+    client.post(LOGOUT, headers=bearer(access_token))
+    assert get_me(client, other_device).status_code == 200
+
+
+def test_logout_works_without_a_refresh_cookie(client, access_token):
+    client.cookies.clear()
+    assert client.post(LOGOUT, headers=bearer(access_token)).status_code == 204
+    assert get_me(client, access_token).status_code == 401
+
+
+def test_revoked_entries_expire_with_their_token(client, access_token):
+    client.post(LOGOUT, headers=bearer(access_token))
+    lifetimes = sorted(redis_client.ttl(key) for key in redis_client.keys("revoked:*"))
+    assert lifetimes == [pytest.approx(30 * 60, abs=5), pytest.approx(7 * 86400, abs=5)]
+
+
+def test_without_redis_nothing_is_signed_out_by_mistake(
+    client, access_token, redis_down
+):
+    assert get_me(client, access_token).status_code == 200
+    for response in (
+        client.post(REFRESH),
+        client.post(LOGOUT, headers=bearer(access_token)),
+    ):
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "TEMPORARILY_UNAVAILABLE"
+        # The cookie stays, so trying again later can work
+        assert "set-cookie" not in response.headers

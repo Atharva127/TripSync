@@ -4,7 +4,7 @@ A collaborative trip planning API: create a trip, invite people, plan activities
 day by day, and split shared expenses.
 
 **Status: in progress.** Working: accounts, trips, invitations, activities with overlap
-detection, expense splitting and balances. Not yet: caching and rate limits,
+detection, expense splitting, balances, a cached trip summary and rate limits. Not yet:
 deployment, the frontend.
 
 ## Stack
@@ -76,3 +76,4 @@ Autogenerate does not notice changes to CHECK or EXCLUDE constraints. Write thos
 - `alembic/` migrations
 - `specs/` one short spec per task
 - `docs/decisions.md` why things are the way they are
+- `docs/performance.md` what the cache saves, and how that was measured

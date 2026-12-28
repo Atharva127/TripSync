@@ -8,6 +8,7 @@ from app.api.deps import DbSession, Limit, Membership, Offset, require_member
 from app.core.errors import api_error
 from app.models import TripMember, User
 from app.schemas.trip import MemberOut
+from app.services.summary import clear_summary
 
 router = APIRouter(prefix="/trips/{trip_id}/members", tags=["members"])
 
@@ -63,3 +64,4 @@ def remove_member(
     if result.rowcount == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Member not found")
     db.commit()
+    clear_summary(trip_id)

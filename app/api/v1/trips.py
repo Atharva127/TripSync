@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Response, status
 from sqlalchemy import delete, select
 
 from app.api.deps import (
@@ -16,7 +16,9 @@ from app.api.deps import (
 from app.core.errors import api_error, version_conflict
 from app.models import Expense, Trip, TripMember
 from app.schemas.common import ShortText
+from app.schemas.summary import SummaryOut
 from app.schemas.trip import TripCreate, TripOut, TripUpdate
+from app.services.summary import clear_summary, get_summary_json
 
 router = APIRouter(prefix="/trips", tags=["trips"])
 
@@ -70,6 +72,24 @@ def get_trip(trip_id: UUID, db: DbSession) -> TripOut:
     return TripOut.model_validate(db.get_one(Trip, trip_id))
 
 
+@router.get(
+    "/{trip_id}/summary",
+    # Runs before the function, so also before the cache is read
+    dependencies=[Depends(require_member)],
+    response_model=SummaryOut,
+)
+def get_trip_summary(trip_id: UUID, db: DbSession) -> Response:
+    """Activities by day, total spent and balances. At most 60 seconds old."""
+    summary, from_cache = get_summary_json(db, trip_id)
+    # Sent as it is. Parsing it only to write the same JSON again would cost more
+    # than the cache saves.
+    return Response(
+        summary,
+        media_type="application/json",
+        headers={"X-Cache": "hit" if from_cache else "miss"},
+    )
+
+
 @router.patch("/{trip_id}", dependencies=[Depends(require_owner)])
 def update_trip(trip_id: UUID, data: TripUpdate, db: DbSession) -> TripOut:
     trip = db.get_one(Trip, trip_id)
@@ -82,6 +102,7 @@ def update_trip(trip_id: UUID, data: TripUpdate, db: DbSession) -> TripOut:
         setattr(trip, field, value)
     check_dates(trip.start_date, trip.end_date)
     db.commit()
+    clear_summary(trip_id)
     return TripOut.model_validate(trip)
 
 
@@ -98,3 +119,4 @@ def delete_trip(trip_id: UUID, db: DbSession) -> None:
     db.execute(delete(Expense).where(Expense.trip_id == trip_id))
     db.execute(delete(Trip).where(Trip.id == trip_id))
     db.commit()
+    clear_summary(trip_id)

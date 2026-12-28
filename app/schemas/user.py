@@ -29,6 +29,6 @@ class LoginRequest(BaseModel):
     password: str = Field(max_length=128)
 
 
-class AccessToken(BaseModel):
+class AccessTokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"

@@ -35,6 +35,7 @@ CASES = [
     ("GET", "", None, 200, 200, 404),
     ("PATCH", "", {"version": 1, "name": "New"}, 200, 403, 404),
     ("DELETE", "", None, 204, 403, 404),
+    ("GET", "/summary", None, 200, 200, 404),
     ("GET", "/members", None, 200, 200, 404),
     ("DELETE", "/members/{member}", None, 204, 204, 404),
     ("DELETE", "/members/{owner}", None, 409, 403, 404),

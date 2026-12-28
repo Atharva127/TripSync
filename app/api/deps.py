@@ -8,7 +8,8 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.security import TokenType, read_token
+from app.core.rate_limit import REQUESTS_PER_WINDOW, check_rate_limit
+from app.core.security import Token, is_revoked, read_token
 from app.database import SessionLocal
 from app.models import Trip, TripMember, User
 
@@ -26,29 +27,38 @@ def get_db() -> Iterator[Session]:
 DbSession = Annotated[Session, Depends(get_db)]
 
 
-def user_from_token(db: Session, token: str, token_type: TokenType) -> User:
-    """Return the token's user, or a 401 that does not say what was wrong."""
-    try:
-        user = db.get(User, read_token(token, token_type))
-    except jwt.InvalidTokenError:
-        user = None
-    if user is None:
-        raise HTTPException(
-            status.HTTP_401_UNAUTHORIZED,
-            "Invalid or expired token",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    return user
+def invalid_token() -> HTTPException:
+    """A 401 that does not say what was wrong."""
+    return HTTPException(
+        status.HTTP_401_UNAUTHORIZED,
+        "Invalid or expired token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
 
 
-def get_current_user(
+def get_access_token(
     request: Request,
     # HTTPBearer itself answers 401 when the Authorization header is missing
     credentials: Annotated[HTTPAuthorizationCredentials, Depends(HTTPBearer())],
-    db: DbSession,
-) -> User:
-    user = user_from_token(db, credentials.credentials, "access")
-    request.state.user_id = user.id  # for the request log
+) -> Token:
+    try:
+        token = read_token(credentials.credentials, "access")
+    except jwt.InvalidTokenError:
+        raise invalid_token() from None
+    request.state.user_id = token.user_id  # for the request log
+    check_rate_limit(f"user:{token.user_id}", REQUESTS_PER_WINDOW)
+    if is_revoked(token):
+        raise invalid_token()
+    return token
+
+
+AccessToken = Annotated[Token, Depends(get_access_token)]
+
+
+def get_current_user(token: AccessToken, db: DbSession) -> User:
+    user = db.get(User, token.user_id)
+    if user is None:
+        raise invalid_token()
     return user
 
 

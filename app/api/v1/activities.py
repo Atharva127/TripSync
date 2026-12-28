@@ -20,6 +20,7 @@ from app.core.errors import api_error, version_conflict
 from app.models import Activity, Trip
 from app.schemas.activity import ActivityCreate, ActivityOut, ActivityUpdate
 from app.schemas.common import Day
+from app.services.summary import clear_summary
 
 router = APIRouter(
     prefix="/trips/{trip_id}/activities",
@@ -87,6 +88,7 @@ def save(db: Session, activity: Activity) -> ActivityOut:
         if error.orig.pgcode != EXCLUSION_VIOLATION:
             raise
         raise overlap_error(find_overlaps(db, *placement)) from None
+    clear_summary(activity.trip_id)
     return ActivityOut.model_validate(activity)
 
 
@@ -156,3 +158,4 @@ def delete_activity(trip_id: UUID, activity_id: UUID, db: DbSession) -> None:
     if result.rowcount == 0:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Activity not found")
     db.commit()
+    clear_summary(trip_id)
