@@ -3,12 +3,13 @@
 A collaborative trip planning API: create a trip, invite people, plan activities
 day by day, and split shared expenses.
 
-**Status: in progress.** The database schema, first migration and CI are in place.
-There are no trip endpoints yet, only `GET /health`.
+**Status: in progress.** The database schema, accounts and sign-in are in place.
+There are no trip endpoints yet.
 
 ## Stack
 
-Python 3.13, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16, Pytest, Ruff
+Python 3.13, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16, PyJWT, Argon2,
+Pytest, Ruff
 
 ## Run it locally
 
@@ -27,7 +28,8 @@ uvicorn app.main:app --reload
 On macOS or Linux, use `python3.13 -m venv venv`, `source venv/bin/activate` and
 `cp .env.example .env` instead.
 
-Then open http://127.0.0.1:8000/health, or http://127.0.0.1:8000/docs for the API docs.
+Then open http://127.0.0.1:8000/docs. Register, log in, and paste the `access_token` into
+**Authorize** to call the endpoints that need you to be signed in.
 
 ## Test and lint
 

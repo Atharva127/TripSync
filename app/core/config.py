@@ -1,3 +1,4 @@
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -6,8 +7,10 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env")
 
-    # No default: the app should fail at startup if this is missing
+    # No defaults: the app should fail at startup if one of these is missing
     database_url: str
+    # HS256 needs a key of at least 32 bytes
+    jwt_secret: str = Field(min_length=32)
 
 
 settings = Settings()
