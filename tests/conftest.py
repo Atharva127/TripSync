@@ -8,6 +8,8 @@ os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL",
     "postgresql+psycopg2://tripsync:tripsync@127.0.0.1:5434/tripsync_test",
 )
+# Database 1, because development uses 0
+os.environ["REDIS_URL"] = os.environ.get("TEST_REDIS_URL", "redis://127.0.0.1:6379/1")
 os.environ["JWT_SECRET"] = "test-only-secret-that-is-long-enough"
 os.environ["APP_URL"] = "https://tripsync.test"
 os.environ["EMAIL_BACKEND"] = "console"

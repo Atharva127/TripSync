@@ -4,35 +4,49 @@ A collaborative trip planning API: create a trip, invite people, plan activities
 day by day, and split shared expenses.
 
 **Status: in progress.** Working: accounts, trips, invitations, activities with overlap
-detection, expense splitting and balances. Not yet: Redis, deployment, the frontend.
+detection, expense splitting and balances. Not yet: caching and rate limits,
+deployment, the frontend.
 
 ## Stack
 
 Python 3.13, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16, PyJWT, Argon2,
-Pytest, Ruff
+Redis 7, Docker, Pytest, Ruff
 
-## Run it locally
+## Run it
 
-You need Python 3.13 and Docker. Commands are for PowerShell, from the repo folder.
+You only need Docker:
 
 ```powershell
-py -3.13 -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-docker compose up -d --wait
-alembic upgrade head
-uvicorn app.main:app --reload
+docker compose up --build
 ```
-
-On macOS or Linux, use `python3.13 -m venv venv`, `source venv/bin/activate` and
-`cp .env.example .env` instead.
 
 Then open http://127.0.0.1:8000/docs. Register, log in, and paste the `access_token` into
 **Authorize** to call the endpoints that need you to be signed in.
 
 Invitation emails are printed in the server's terminal. Copy the part of the link after
 `#token=` into `POST /invitations/accept`. The page the link opens comes with the frontend.
+
+Stop it with Ctrl+C. Your data stays until you run `docker compose down --volumes`.
+
+## Develop
+
+Run the databases in Docker and the app on your machine, so it reloads when you save.
+You also need Python 3.13. Commands are for PowerShell, from the repo folder.
+
+```powershell
+py -3.13 -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+docker compose up -d --wait db redis
+alembic upgrade head
+uvicorn app.main:app --reload
+```
+
+If `docker compose up` ran before, free port 8000 first: `docker compose stop app`.
+
+On macOS or Linux, use `python3.13 -m venv venv`, `source venv/bin/activate` and
+`cp .env.example .env` instead.
 
 ## Test and lint
 
@@ -42,8 +56,8 @@ ruff check .
 ruff format --check .
 ```
 
-Tests use a separate `tripsync_test` database in the same container, so they never
-touch your development data.
+Tests need `db` and `redis` running. They use a separate `tripsync_test` database and
+Redis database 1, so they never touch your development data.
 
 ## Change the schema
 

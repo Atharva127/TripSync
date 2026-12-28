@@ -78,3 +78,17 @@ means two requests cannot lock the same things in opposite order and deadlock.
 **Secrets are kept out of logs in five places:** request logs hold no bodies or headers,
 slow queries are logged without values, database errors hide their parameters, settings
 errors hide their input, and validation errors do not repeat what was sent.
+
+**Migrations run in their own container before the app starts.** If the app ran them at
+startup, several copies could do it at once, and a failed migration would look like a
+crashing app. This way the app is simply not started.
+
+**Two health endpoints.** `/health` says the process is alive, and Docker uses it.
+`/ready` also checks PostgreSQL and Redis, and deploys will use it. If Docker used
+`/ready`, a database outage would mark every working app container as unhealthy.
+
+**`.dockerignore` lists what is allowed, not what is forbidden.** A new secret file is
+then left out of the image without anyone having to remember it.
+
+**Test tools are in `requirements-dev.txt`,** so the production image has less to
+download, and less that could have a security hole.

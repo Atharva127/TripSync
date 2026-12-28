@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException
 
+from app.api import health
 from app.api.v1 import activities, auth, expenses, invitations, members, trips
 from app.core.errors import (
     ErrorResponse,
@@ -23,9 +24,5 @@ app.add_exception_handler(RequestValidationError, handle_validation_error)
 app.add_exception_handler(StaleDataError, handle_stale_data)
 for module in (auth, trips, members, invitations, activities, expenses):
     app.include_router(module.router, prefix="/api/v1")
-
-
-@app.get("/health")
-def health() -> dict[str, str]:
-    """The process is up. Deliberately does not touch the database."""
-    return {"status": "ok"}
+# Not under /api/v1: see docs/decisions.md
+app.include_router(health.router)

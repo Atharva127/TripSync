@@ -1,4 +1,45 @@
+# The whole backend, for local use. Everything: docker compose up --build
+# Only the databases, to run the app outside Docker: docker compose up -d --wait db redis
+
+x-app: &app
+  build: .
+  image: tripsync
+  env_file:
+    - .env.example
+    # Your own values win, if you have any
+    - path: .env
+      required: false
+  environment:
+    # Inside Docker, services reach each other by name
+    DATABASE_URL: postgresql+psycopg2://tripsync:tripsync@db:5432/tripsync
+    REDIS_URL: redis://redis:6379/0
+
 services:
+  app:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # /health, not /ready: restarting the app would not repair a database.
+      # Python, because the slim image has no curl.
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      start_period: 10s
+
+  # Runs once and exits. The app starts only if this succeeds.
+  migrate:
+    <<: *app
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   db:
     image: postgres:16
     environment:
@@ -15,6 +56,16 @@ services:
     healthcheck:
       # -h forces TCP: during first-time setup the server only listens on a socket
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U tripsync -d tripsync"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
       interval: 2s
       timeout: 3s
       retries: 30

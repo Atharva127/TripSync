@@ -1,0 +1,8 @@
+# Ignore everything, then allow what the image needs. A new secret file is then left
+# out by default instead of by remembering to list it.
+*
+!requirements.txt
+!alembic.ini
+!alembic
+!app
+**/__pycache__

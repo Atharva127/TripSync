@@ -14,6 +14,8 @@ engine = create_engine(
     settings.database_url,
     # Replaces connections that died while idle, e.g. after a database restart
     pool_pre_ping=True,
+    # Without this, a request can wait minutes for an unreachable server
+    connect_args={"connect_timeout": 3},
     # Keeps values such as password hashes out of error messages, and so out of logs
     hide_parameters=True,
 )

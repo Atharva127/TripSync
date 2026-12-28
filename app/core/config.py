@@ -12,6 +12,7 @@ class Settings(BaseSettings):
 
     # No defaults: the app should fail at startup if one of these is missing
     database_url: str
+    redis_url: str
     # HS256 needs a key of at least 32 bytes
     jwt_secret: str = Field(min_length=32)
     # Where the frontend is served. Invite links start with it.
