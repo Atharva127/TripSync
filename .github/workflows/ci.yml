@@ -49,6 +49,8 @@ jobs:
       - run: ruff format --check .
       # Includes running the migrations up, down one step, and up again
       - run: pytest
+      # The runner comes with Node. No packages to install.
+      - run: node --test tests/*.mjs
 
   # The same command as in the README, on a machine that has never seen the project
   docker:
@@ -57,5 +59,7 @@ jobs:
       - uses: actions/checkout@v7
       - run: docker compose up --build --detach --wait
       - run: curl --fail-with-body http://127.0.0.1:8000/ready
+      # The image also needs the frontend files
+      - run: curl --fail-with-body --output /dev/null http://127.0.0.1:8000/static/app.js
       - if: failure()
         run: docker compose logs

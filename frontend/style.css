@@ -1,0 +1,178 @@
+* {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+body {
+  margin: 0 auto;
+  max-width: 800px;
+  padding: 0 16px 48px;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #1c2430;
+  background: #f6f7f9;
+  overflow-wrap: anywhere; /* long names must not push the page wider */
+}
+
+header,
+.heading,
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+header {
+  padding: 12px 0;
+  border-bottom: 1px solid #d5dae1;
+}
+
+.brand {
+  flex-shrink: 0;
+  font-weight: 700;
+  font-size: 20px;
+  text-decoration: none;
+}
+
+a {
+  color: #0b5cad;
+}
+
+h1 {
+  font-size: 24px;
+}
+
+h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+h3 {
+  font-size: 16px;
+  margin: 16px 0 0;
+}
+
+section,
+.card,
+#trips {
+  background: #fff;
+  border: 1px solid #d5dae1;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0 16px;
+  align-items: start;
+}
+
+ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+li {
+  padding: 10px 0;
+  border-bottom: 1px solid #eceff3;
+}
+
+li:last-child {
+  border-bottom: 0;
+}
+
+.row > span {
+  flex-shrink: 0;
+}
+
+.note {
+  color: #5a6675;
+  font-size: 14px;
+  margin: 0;
+}
+
+.error {
+  color: #b3261e;
+  margin: 8px 0;
+  white-space: pre-line; /* several problems are shown on separate lines */
+}
+
+.error:empty {
+  display: none;
+}
+
+label {
+  display: block;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+label.inline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+input,
+select,
+button {
+  font: inherit;
+}
+
+input:not([type="checkbox"]),
+select {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #8a95a3;
+  border-radius: 6px;
+  background: #fff;
+}
+
+input.share {
+  width: 120px;
+}
+
+fieldset {
+  border: 1px solid #d5dae1;
+  border-radius: 6px;
+}
+
+legend {
+  font-size: 14px;
+}
+
+button {
+  margin: 4px 4px 4px 0;
+  padding: 6px 12px;
+  border: 1px solid #8a95a3;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+}
+
+button.primary {
+  background: #0b5cad;
+  border-color: #0b5cad;
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.6;
+}
+
+dialog {
+  width: min(480px, calc(100vw - 32px));
+  border: 1px solid #8a95a3;
+  border-radius: 8px;
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 40%);
+}

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TripSync</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script type="module" src="/static/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="/#/">TripSync</a>
+      <span id="user" hidden>
+        <span id="user-name"></span>
+        <button id="sign-out" type="button">Sign out</button>
+      </span>
+    </header>
+
+    <main id="main"><p>Loading…</p></main>
+
+    <!-- Every form for adding or changing something opens in here -->
+    <dialog id="dialog" aria-labelledby="dialog-title"></dialog>
+
+    <noscript><p>TripSync needs JavaScript.</p></noscript>
+
+    <!-- The templates below are not shown. app.js copies and fills them.
+         data-text="x" marks where the text x goes. -->
+
+    <template id="sign-in-page">
+      <p data-text="hint"></p>
+      <div class="columns">
+        <form name="login" class="card">
+          <h1>Sign in</h1>
+          <label>Email
+            <input name="email" type="email" autocomplete="username" required />
+          </label>
+          <label>Password
+            <input name="password" type="password" autocomplete="current-password" maxlength="128" required />
+          </label>
+          <p class="error" role="alert"></p>
+          <button class="primary">Sign in</button>
+        </form>
+        <form name="register" class="card">
+          <h1>Create an account</h1>
+          <label>Name
+            <input name="name" autocomplete="name" maxlength="200" required />
+          </label>
+          <label>Email
+            <input name="email" type="email" autocomplete="username" required />
+          </label>
+          <label>Password (at least 8 characters)
+            <input name="password" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+          </label>
+          <p class="error" role="alert"></p>
+          <button class="primary">Create account</button>
+        </form>
+      </div>
+    </template>
+
+    <template id="invite-page">
+      <form class="card">
+        <h1>You are invited to a trip</h1>
+        <p>You are signed in as <strong data-text="email"></strong>.</p>
+        <p class="error" role="alert"></p>
+        <button class="primary">Join the trip</button>
+      </form>
+    </template>
+
+    <template id="trips-page">
+      <div class="heading">
+        <h1>Your trips</h1>
+        <button id="new-trip" class="primary" type="button">New trip</button>
+      </div>
+      <ul id="trips"></ul>
+    </template>
+
+    <template id="trip-page">
+      <p><a href="/#/">← All trips</a></p>
+      <div class="heading">
+        <h1 data-text="name"></h1>
+        <span id="trip-actions"></span>
+      </div>
+      <p data-text="info"></p>
+
+      <section>
+        <div class="heading">
+          <h2>Itinerary</h2>
+          <button id="add-activity" type="button">Add activity</button>
+        </div>
+        <p class="note">Times are in <span data-text="timezone"></span> time.</p>
+        <div id="days"></div>
+      </section>
+
+      <section>
+        <div class="heading">
+          <h2>Expenses</h2>
+          <button id="add-expense" type="button">Add expense</button>
+        </div>
+        <ul id="expenses"></ul>
+      </section>
+
+      <section>
+        <h2>Balances</h2>
+        <p>Total spent: <strong data-text="total"></strong></p>
+        <ul id="balances"></ul>
+      </section>
+
+      <section>
+        <h2>People</h2>
+        <ul id="members"></ul>
+        <form id="invite" hidden>
+          <label>Invite by email
+            <input name="email" type="email" required />
+          </label>
+          <button>Send invitation</button>
+          <p class="error" role="alert"></p>
+          <p class="note" role="status"></p>
+        </form>
+      </section>
+    </template>
+
+    <template id="trip-form">
+      <label>Name
+        <input name="name" maxlength="200" required />
+      </label>
+      <label>Destination (optional)
+        <input name="destination" maxlength="200" />
+      </label>
+      <label>First day
+        <input name="start_date" type="date" required />
+      </label>
+      <label>Last day
+        <input name="end_date" type="date" required />
+      </label>
+      <label>Timezone, such as Asia/Kolkata
+        <input name="timezone" list="timezones" required />
+      </label>
+      <datalist id="timezones"></datalist>
+      <label>Currency, such as INR
+        <input name="currency" list="currencies" pattern="[A-Z]{3}" title="Three capital letters" maxlength="3" required />
+      </label>
+      <datalist id="currencies"></datalist>
+    </template>
+
+    <template id="activity-form">
+      <label>Title
+        <input name="title" maxlength="200" required />
+      </label>
+      <label>Location (optional)
+        <input name="location" maxlength="200" />
+      </label>
+      <label>Starts
+        <input name="starts_at" type="datetime-local" required />
+      </label>
+      <label>Ends
+        <input name="ends_at" type="datetime-local" required />
+      </label>
+      <label class="inline">
+        <input name="allow_overlap" type="checkbox" />
+        Allow overlap with other activities
+      </label>
+    </template>
+
+    <template id="expense-form">
+      <label>Description
+        <input name="description" maxlength="200" required />
+      </label>
+      <label>Amount in <span data-text="currency"></span>
+        <input name="amount" inputmode="decimal" autocomplete="off" required />
+      </label>
+      <label>Paid by
+        <select name="paid_by"></select>
+      </label>
+      <label>Date
+        <input name="spent_on" type="date" required />
+      </label>
+      <label>Split
+        <select name="split_type">
+          <option value="equal">Equally</option>
+          <option value="exact">By exact amounts</option>
+          <option value="percent">By percent</option>
+        </select>
+      </label>
+      <fieldset>
+        <legend>Split between</legend>
+        <div id="shares"></div>
+      </fieldset>
+    </template>
+  </body>
+</html>
