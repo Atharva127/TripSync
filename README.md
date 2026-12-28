@@ -3,8 +3,9 @@
 A collaborative trip planning API: create a trip, invite people, plan activities
 day by day, and split shared expenses.
 
-**Status: in progress.** The database schema, accounts and sign-in are in place.
-There are no trip endpoints yet.
+**Status: in progress.** Working: accounts, trips, activities with overlap detection,
+expense splitting and balances. Not yet: invitations, so a trip has only its owner for
+now; Redis; deployment; the frontend.
 
 ## Stack
 

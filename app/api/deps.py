@@ -3,7 +3,7 @@ from typing import Annotated
 from uuid import UUID
 
 import jwt
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Query, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
@@ -63,12 +63,17 @@ def require_member(trip_id: UUID, user: CurrentUser, db: DbSession) -> TripMembe
     return membership
 
 
-def require_owner(
-    membership: Annotated[TripMember, Depends(require_member)],
-) -> TripMember:
+Membership = Annotated[TripMember, Depends(require_member)]
+
+
+def require_owner(membership: Membership) -> TripMember:
     """Allow only the owner. Outsiders already got a 404 from require_member."""
     if membership.role != "owner":
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Only the trip owner can do this"
         )
     return membership
+
+
+Limit = Annotated[int, Query(ge=1, le=100)]
+Offset = Annotated[int, Query(ge=0, le=1_000_000)]

@@ -37,3 +37,24 @@ expires after 7 days and logout only clears the cookie.
 
 **Registration reveals whether an email has an account** (409). Login does not say which
 part was wrong, but hiding accounts completely would need email verification.
+
+**Activity overlap has three layers.** Changing an activity first locks the trip row, so
+changes within one trip take turns. Then a query finds conflicts, to list them in the
+409. Last, `ex_activity_overlap` in the database refuses anything that skipped the lock.
+The constraint is the guarantee; the lock prevents deadlocks.
+
+The original plan had no lock and retried once after a deadlock. In a stress test, 10
+simultaneous inserts gave nine 500s after 26 seconds, even with three attempts, because
+the retries deadlocked again. With the lock, 27 bursts of up to 20 gave no errors.
+
+**Edits use optimistic locking, activities also a pessimistic lock.** Two people rarely
+edit the same record at once, so edits do not lock while someone is typing: the loser
+gets a 409 and reloads. The trip lock lasts only for one short transaction.
+
+**Changing only an expense's splits still raises its version.** Splits are rows in
+another table, so SQLAlchemy would not notice, and two people could overwrite each other.
+
+**Deleting a trip locks it first,** so nobody can add an expense between its two steps.
+
+**Days are worked out in Python, not SQL.** PostgreSQL's Docker image does not know older
+timezone names such as `Asia/Calcutta`, which some browsers still report.

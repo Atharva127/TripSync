@@ -3,11 +3,12 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.common import ShortText
+
 
 class UserCreate(BaseModel):
     email: EmailStr
-    # PostgreSQL text cannot hold the null character, so refuse it here
-    name: str = Field(min_length=1, max_length=100, pattern=r"^[^\x00]*$")
+    name: ShortText
     # The upper limit stops huge passwords from tying up the server in hashing
     password: str = Field(min_length=8, max_length=128)
 

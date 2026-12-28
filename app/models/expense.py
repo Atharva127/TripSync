@@ -13,7 +13,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
 
@@ -49,6 +49,12 @@ class Expense(Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
+
+    splits: Mapped[list["ExpenseSplit"]] = relationship(
+        cascade="all, delete-orphan", order_by="ExpenseSplit.user_id"
+    )
+
+    __mapper_args__ = {"version_id_col": version}  # explained in trip.py
 
 
 class ExpenseSplit(Base):

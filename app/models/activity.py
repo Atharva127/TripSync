@@ -36,3 +36,5 @@ class Activity(Base):
     allow_overlap: Mapped[bool] = mapped_column(server_default=text("false"))
     created_by: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
     version: Mapped[int] = mapped_column(server_default=text("1"))
+
+    __mapper_args__ = {"version_id_col": version}  # explained in trip.py

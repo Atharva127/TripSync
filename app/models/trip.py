@@ -34,6 +34,10 @@ class Trip(Base):
         DateTime(timezone=True), server_default=func.now()
     )
 
+    # Adds "AND version = <loaded version>" to every UPDATE and raises the version.
+    # If someone else saved first, no row matches and we get StaleDataError.
+    __mapper_args__ = {"version_id_col": version}
+
 
 class TripMember(Base):
     __tablename__ = "trip_members"

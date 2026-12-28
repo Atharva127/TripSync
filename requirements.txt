@@ -8,6 +8,8 @@ psycopg2-binary==2.9.13
 pyjwt==2.15.1
 pwdlib[argon2]==0.4.2
 email-validator==2.4.0
+# Timezone data, which Windows and slim Docker images do not include
+tzdata==2026.6
 
 # Tests and lint
 pytest==9.2.0

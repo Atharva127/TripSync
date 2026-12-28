@@ -1,9 +1,13 @@
 """Insert rows directly, for tests that need data without going through the API."""
 
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 
+from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.security import create_token
+from app.main import app
 from app.models import Activity, Expense, ExpenseSplit, Trip, TripMember, User
 
 
@@ -70,3 +74,35 @@ def make_split(db: Session, expense: Expense, user: User, cents: int = 10000):
             share_cents=cents,
         ),
     )
+
+
+def client_for(user: User) -> TestClient:
+    token = create_token(user.id, "access")
+    return TestClient(app, headers={"Authorization": f"Bearer {token}"})
+
+
+@dataclass
+class TripWorld:
+    """A trip with an owner and a member, plus someone who is not in it."""
+
+    trip: Trip
+    owner: User
+    member: User
+    outsider: User
+    as_owner: TestClient
+    as_member: TestClient
+    as_outsider: TestClient
+
+    @property
+    def url(self) -> str:
+        return f"/api/v1/trips/{self.trip.id}"
+
+
+def make_world(db: Session) -> TripWorld:
+    people = [
+        make_user(db, f"{name}@example.com") for name in ("owner", "member", "outsider")
+    ]
+    owner, member, _ = people
+    trip = make_trip(db, owner)
+    add(db, TripMember(trip_id=trip.id, user_id=member.id, role="member"))
+    return TripWorld(trip, *people, *(client_for(person) for person in people))
